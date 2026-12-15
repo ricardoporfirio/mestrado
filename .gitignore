@@ -1,0 +1,20 @@
+# Só código vai para o repositório: nada de imagens, resultados ou ambientes
+.venv*/
+__pycache__/
+*.pyc
+*.tif
+*.TIF
+*.jpg
+*.JPG
+*.png
+*.pdf
+*.zip
+*.npz
+*.joblib
+*.db
+*.csv
+*.csv.gz
+*.log
+dados/
+resultados/
+logs/

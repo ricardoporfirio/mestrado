@@ -1,0 +1,8 @@
+# Opcional: ambiente separado para o pareamento de fotos na placa NVIDIA (PYTHON_GPU no executar.py).
+pycolmap-cuda12==4.2.1
+numpy
+pandas
+scipy
+rasterio
+pyproj
+opencv-python-headless
