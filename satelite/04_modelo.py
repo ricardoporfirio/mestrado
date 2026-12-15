@@ -24,6 +24,7 @@ from criterios_nivel import nivel
 warnings.simplefilter("ignore")
 from criterios_nivel import NIVEIS as NIV
 CAMPO = S.CLASSE_PASTO                      # valor de campo/pastagem no MAPA_PASTO
+FORA = S.CD.N_NIVEIS + 1                    # código, no mapa de níveis, dos pixels diferentes do que o drone mostrou
 
 
 def modelo():
@@ -31,7 +32,9 @@ def modelo():
 
 
 def medir(y, p):
-    p = np.clip(p, 0, 100); f, q = y > 30, p > 30; tp = (f & q).sum(); a, b = nivel(y), nivel(p); m = confusion_matrix(a, b, labels=range(4))
+    # "forte" = o nível mais grave da configuração (solo acima do último limite de LIM_SOLO)
+    p = np.clip(p, 0, 100); f, q = y > S.CD.LIM_SOLO[-1], p > S.CD.LIM_SOLO[-1]; tp = (f & q).sum(); a, b = nivel(y), nivel(p)
+    m = confusion_matrix(a, b, labels=range(S.CD.N_NIVEIS))
     return dict(n=len(y), r2=1 - ((y - p) ** 2).sum() / ((y - y.mean()) ** 2).sum(), rmse=np.sqrt(((y - p) ** 2).mean()), vies=(p - y).mean(),
                 forte_acha=tp / f.sum(), forte_certo=tp / max(q.sum(), 1), forte_f1=2 * tp / (f.sum() + q.sum()), acerto_nivel=(a == b).mean(),
                 kappa_quadratico=cohen_kappa_score(a, b, weights="quadratic"), matriz=m.tolist())
@@ -98,11 +101,11 @@ def main():
         d[b] = NearestNeighbors(n_neighbors=1).fit(tr[a]).kneighbors(tr[b])[0][:, 0]
     d /= med; q1, q3 = np.percentile(d, [25, 75]); lim = min(d.max(), q3 + 1.5 * (q3 - q1)); al = b3 | b2; di = np.full(len(campo), np.nan)
     di[al] = NearestNeighbors(n_neighbors=1, n_jobs=S.PROCESSOS).fit(tr).kneighbors(Z(G2[al]))[0][:, 0] / med; fora = di > lim
-    sh = (S.GRADE[3], S.GRADE[2]); nv = np.where(np.isfinite(solo), nivel(np.nan_to_num(solo)) + 1, 0); nv = np.where(al & fora, 5, nv); ha = lambda k: float(k.sum()) / 100
+    sh = (S.GRADE[3], S.GRADE[2]); nv = np.where(np.isfinite(solo), nivel(np.nan_to_num(solo)) + 1, 0); nv = np.where(al & fora, FORA, nv); ha = lambda k: float(k.sum()) / 100
     CD = S.CD
     gravar("solo_descoberto_pct_10m.tif", np.where(np.isfinite(solo), solo, -1).reshape(sh), -1, "float32", unidade="% de solo descoberto estimada no Sentinel-2")
-    gravar("nivel_solo_descoberto_10m.tif", nv.reshape(sh), 0, "uint8", {**{i + 1: c for i, c in enumerate(CD.CORES_NIVEL)}, 5: "#5b666d"}, **{f"classe_{i + 1}": n for i, n in enumerate(NIV)},
-           classe_5="Fora do que o drone mostrou (sem classificação)")
+    gravar("nivel_solo_descoberto_10m.tif", nv.reshape(sh), 0, "uint8", {**{i + 1: c for i, c in enumerate(CD.CORES_NIVEL)}, FORA: "#5b666d"}, **{f"classe_{i + 1}": n for i, n in enumerate(NIV)},
+           **{f"classe_{FORA}": "Fora do que o drone mostrou (sem classificação)"})
     gravar("fora_do_dominio_10m.tif", np.where(al, 1 + fora, 0).reshape(sh), 0, "uint8", {1: "#d9d9d9", 2: "#444444"}, classe_1="parecido com o que o drone mostrou", classe_2="diferente: estimativa sem apoio")
     V["regiao"] = dict(pasto_ha=ha(al), por_nivel_ha={n: ha(nv == i + 1) for i, n in enumerate(NIV)}, solo_medio_pct=float(np.nanmean(solo[al & ~fora])), fora_do_dominio_ha=ha(al & fora), fora_do_dominio_pct=100 * float(fora[al].mean()), so_abril_agosto_pct=100 * float(b2.sum() / al.sum()),
                        drone_ha=len(P) / 100)

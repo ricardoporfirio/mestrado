@@ -5,7 +5,7 @@ import cfg as S
 
 NIVEIS = S.CD.NIVEIS
 LIM = tuple(S.CD.LIM_SOLO)
-ROTULOS = [f"{NIVEIS[0]} (até {LIM[0]}% de solo)", f"{NIVEIS[1]} ({LIM[0]} a {LIM[1]}%)", f"{NIVEIS[2]} ({LIM[1]} a {LIM[2]}%)", f"{NIVEIS[3]} (mais de {LIM[2]}%)"]
+ROTULOS = S.CD.rotulos_solo("% de solo")
 
 
 def nivel(solo, lim=LIM):

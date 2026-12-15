@@ -142,7 +142,7 @@ class Legenda(Flowable):
     def draw(self):
         if self.marca:
             ANEXO_B.append(self.canv.getPageNumber())
-        itens = [(M.CN[i], M.NIV[i]) for i in range(1, 6)]; c = self.canv
+        itens = [(M.CN[i], M.NIV[i]) for i in M.LEGENDA]; c = self.canv
         tam = [11 + pdfmetrics.stringWidth(n, "L", 9) + 14 for _, n in itens]; x = (self.w - sum(tam) + 14) / 2
         for (cor, n), t in zip(itens, tam):
             c.setFillColor(colors.HexColor(cor)); c.rect(x, 3, 8, 8, stroke=0, fill=1); c.setFillColor(PRETO); c.setFont("L", 9); c.drawString(x + 11, 3.8, n); x += t
@@ -174,7 +174,7 @@ def main():
     A, sn, sv = V["acerto_sem_duvidosa"], V["solo_modelo_novo"], V["solo_regra_ndvi_03"]; m = A["matriz_linhas_referencia"]
     G = {n: R[R.nivel == n].sort_values("desejaveis_pct") for n in C.NIVEIS}; lst = lambda n: ", ".join(G[n].ponto)
     av = R.area_avaliada_ha; st, it = (R.solo_pct * av).sum() / av.sum(), (R.indesejaveis_pct * av).sum() / av.sum()
-    ft = G["Forte"]; foco = R[R.ponto == C.EXEMPLO_FOCO].iloc[0] if (R.ponto == C.EXEMPLO_FOCO).any() else None
+    TOP, tl = C.TOPO, C.TOPO.lower(); ft = G[TOP]; foco = R[R.ponto == C.EXEMPLO_FOCO].iloc[0] if (R.ponto == C.EXEMPLO_FOCO).any() else None
     sl = lambda a, b: cel[(cel.pct > a) & (cel.pct <= b)].solo.mean()
     muda = R[R.nivel != R.nivel_duvidosa_indesejavel]
     disp = 100 * np.median([voo[v]["dispersao_dsm_mediana_m"] for v in R.voo]); real = sum(voo[v]["area_mapeada_ha"] for v in R.voo)
@@ -191,10 +191,20 @@ def main():
     sub = (SV.drone - SV.satelite).sort_values(ascending=False).index[:2]; sub = [SV.loc[i] for i in sub]; rotv = lambda v: C.rotulo(v)
     mt = np.array(Rt["matriz"]); hn = Rg["por_nivel_ha"]; hc = sum(hn.values()); pv = VS["por_voo"]; svo = lambda f: SV[SV.voo.str.endswith("_" + f)].iloc[0]
     ls = lambda n, x: [n, br(x["r2"], 2), br(x["rmse"], 0), f"{br(100 * x['forte_acha'], 0)}%", f"{br(100 * x['acerto_nivel'], 0)}%"]
+    meio = list(reversed(C.MEIO))                              # do mais para o menos grave
+    contagem = (", ".join([f"{len(G[TOP])} ficaram com degradação {tl}", *(f"{len(G[n])} com {n.lower()}" for n in meio[:-1])])
+                + (f" e {len(G[meio[-1]])} com {meio[-1].lower()}" if meio else "") + f". Nos outros {len(G[C.NIVEIS[0]])} a degradação foi considerada {C.NIVEIS[0].lower()}.")
+    if meio:
+        quais = f"Os de nível {adj(meio[0])} foram {e_(G[meio[0]])}" + "".join((", e " if k == len(meio) - 2 else ", ") + f"os de nível {adj(n)}, {e_(G[n])}" for k, n in enumerate(meio[1:])) + ". "
+    else:
+        quais = ""
+    acerto = lambda k: br(100 * mt[k, k] / mt[k].sum(), 0) if mt[k].sum() else "—"
+    sat_meio = ("" if not C.MEIO else f", e o do meio teve {acerto(1)}% de acerto ({adj(C.MEIO[0])})" if len(C.MEIO) == 1 else
+                ", mas os do meio se confundem muito: " + C.juntar(f"{acerto(k)}% no {adj(n)}" for k, n in enumerate(C.MEIO, 1)))
     S = [Paragraph(C.TITULO_PDF.upper(), TIT),
          Paragraph(AUTOR, SUB), Paragraph(f"Orientador: {ORIENTADOR}", SUB), Paragraph(C.PROGRAMA, SUB), Paragraph(C.LOCAL_DATA, SUB), Spacer(1, 12),
          Paragraph(f"Este resumo mostra como foi feita a fase 2 ({C.NOME_AREA}) e o que saiu de resultado. Nesta rodada usei somente os voos dessa área e troquei os critérios anteriores, que eram limiares de NDVI e SAVI, pelos do capítulo de Mata Atlântica do livro da Embrapa {cita}. "
-                   f"Dos {len(R)} voos, {len(G['Forte'])} ficaram com degradação forte, {len(G['Moderada'])} com moderada e {len(G['Baixa'])} com baixa. Nos outros {len(G['Ausente'])} a degradação foi considerada ausente. Depois, usei esse mapa do drone para treinar a classificação de imagens do Sentinel-2 na mesma região (seção 3).", P),
+                   f"Dos {len(R)} voos, {contagem} Depois, usei esse mapa do drone para treinar a classificação de imagens do Sentinel-2 na mesma região (seção 3).", P),
          Paragraph("1 METODOLOGIA", H1),
          topico(f"{len(R)} voos do Mavic 3 Multiespectral, com RTK, feitos {periodo}, no começo da seca, que é a época indicada no livro." + (f" A base tem {len(inv)} voos, mas {ext(len(falta))} estão sem as fotos e ficaram de fora." if len(falta) else ""), "Imagens"),
          topico(f"as fotos de cada voo foram alinhadas e ortorretificadas. O mosaico RGB ficou com {br(100 * C.RES_RGB, 0)} cm de resolução e o multiespectral com {br(100 * C.RES_MS, 0)} cm. Em alguns voos a luz mudou no meio do caminho, então o brilho foi corrigido entre uma foto e outra.", "Ortomosaicos"),
@@ -202,17 +212,17 @@ def main():
          topico(f"cada pixel de {br(100 * C.RES_MS, 0)} cm foi classificado em capim verde, capim seco ou palha, solo descoberto, planta indesejável, árvore ou arbusto, e outros. Usei o Extra Trees, que é parecido com o Random Forest, e as variáveis foram cor, índices de vegetação, textura e altura. O treinamento teve {V['pontos_treino']} pontos marcados nas fotos originais, todos do Rio Doce.", "Classificação da cobertura"),
          topico(f"segui a Tabela 5.4 do livro (Tabela 1), para o voo inteiro e também para células de {br(C.CELULA, 1)} m, que são as que aparecem nos mapas. Quando um indicador dava um nível e outro dava outro, fiquei com o pior.", "Nível de degradação"),
          KeepTogether([Spacer(1, 4), Paragraph("Tabela 1 – Limites de cada nível de degradação", LEG),
-          tabela([["Indicador", *C.NIVEIS], *C.tabela_livro("pdf")], [LARG * x for x in (.28, .18, .18, .18, .18)]), Spacer(1, 3), Paragraph("Fonte: adaptado de Martins et al. (2026).", FON)]),
+          tabela([["Indicador", *C.NIVEIS], *C.tabela_livro("pdf")], [LARG * x for x in (.28, *[.72 / C.N_NIVEIS] * C.N_NIVEIS)]), Spacer(1, 3), Paragraph("Fonte: adaptado de Martins et al. (2026).", FON)]),
          topico(f"mantive o índice da versão anterior, com peso de {br(100 * Cr.pesos()[0]['condicao'], 0)}% para a cobertura e de {br(100 - 100 * Cr.pesos()[0]['condicao'], 0)}% para declividade, solo e orientação da encosta.", "Índice de risco"),
          topico(f"{A['n']} pontos sorteados ficaram fora do treinamento e foram usados para calcular a acurácia. Os mapas também foram comparados com o RGB dos voos.", "Validação"),
          topico("o processamento, inclusive o do satélite, foi programado com apoio de uma IA (Claude), que também marcou nas fotos os pontos de treinamento e de validação. Essa marcação ainda precisa ser revisada.", "Uso de inteligência artificial"),
          Paragraph("2 RESULTADOS", H1),
-         topico(f"Os voos com degradação forte foram {e_(G['Forte'])}. Os de nível moderado foram {e_(G['Moderada'])}, e os de nível baixo, {e_(G['Baixa'])}. A tabela com todos os voos está no Anexo A e os mapas, no Anexo B."),
-         topico(f"O que puxou o resultado foi o solo descoberto. Nos cinco voos piores ele ocupa entre {br(ft.solo_pct.min(), 0)}% e {br(ft.solo_pct.max(), 0)}% da área, e na média geral, {br(st, 0)}% (Figura 1). As plantas indesejáveis ficaram em {br(it, 0)}% na média e não definiram o nível de nenhum voo."),
+         topico(f"Os voos com degradação {tl} foram {e_(G[TOP])}. {quais}A tabela com todos os voos está no Anexo A e os mapas, no Anexo B."),
+         topico(f"O que puxou o resultado foi o solo descoberto. Nos {ext(len(ft))} voos piores ele ocupa entre {br(ft.solo_pct.min(), 0)}% e {br(ft.solo_pct.max(), 0)}% da área, e na média geral, {br(st, 0)}% (Figura 1). As plantas indesejáveis ficaram em {br(it, 0)}% na média e não definiram o nível de nenhum voo."),
          KeepTogether([Spacer(1, 3), Paragraph("Figura 1 – Cobertura do solo em cada voo, sem a vegetação acima de 1 m", LEG), img(fig_cobertura(R)), Paragraph("Nota: o número dentro da barra é a porcentagem de solo descoberto.<br/>Fonte: elaborada pelo autor (2026).", FON)]),
          topico(f"Nas encostas mais inclinadas, acima de 45% de declividade, o solo descoberto chegou a {br(sl(45, 1e9), 0)}% em média. Nas áreas com até 20% de declividade ficou em {br(sl(0, 20), 0)}%."),
-         topico(f"Nos cinco voos com degradação forte, entre {br(ft.risco_alto_pct.min(), 0)}% e {br(ft.risco_alto_pct.max(), 0)}% da área ficou com risco alto."),
-         *([topico(f"Nem sempre a média do voo mostra o problema. O {foco.ponto} ficou com nível {adj(foco.nivel)}, mas {br(foco.cel_forte_pct, 0)}% das células dele deram degradação forte, acompanhando as valas de erosão (Figura 2).")] if foco is not None else []),
+         *([topico(f"Nos {ext(len(ft))} voos com degradação {tl}, entre {br(ft.risco_alto_pct.min(), 0)}% e {br(ft.risco_alto_pct.max(), 0)}% da área ficou com risco alto.")] if len(ft) else []),
+         *([topico(f"Nem sempre a média do voo mostra o problema. O {foco.ponto} ficou com nível {adj(foco.nivel)}, mas {br(foco[f'cel_{C.chave(TOP)}_pct'], 0)}% das células dele deram degradação {tl}, acompanhando as valas de erosão (Figura 2).")] if foco is not None else []),
          topico(f"A vegetação acima de 1 m somou {br(R.duvidosa_ha.sum(), 1)} ha, cerca de {br(100 * R.duvidosa_ha.sum() / R.area_mapeada_ha.sum(), 0)}% da área. Se tudo isso fosse planta indesejável, " + (f"{ext(len(muda))} voo{'s' if len(muda) > 1 else ''} mudaria{'m' if len(muda) > 1 else ''} de nível: {e_(muda)}." if len(muda) else "nenhum voo mudaria de nível.")),
          *([topico(f"As áreas em hectares das versões anteriores estavam erradas e não devem ser usadas. O mosaico antigo foi calculado com a altitude em relação ao ponto de decolagem, e não com a altura do drone sobre o terreno. Com isso, esses voos somavam {br(ant.area_ha.sum(), 0)} ha, quando o certo é em torno de {br(real, 0)} ha.")] if len(ant) else []),
          KeepTogether([Spacer(1, 3), Paragraph(f"Figura 2 – Imagem RGB (esquerda) e nível de degradação (direita) dos voos {e_(pd.DataFrame(exd))}", LEG), Legenda(), Spacer(1, 2),
@@ -225,12 +235,12 @@ def main():
          topico("também Extra Trees, estimando a porcentagem de solo descoberto. O nível foi dado só pelo solo descoberto da Tabela 1, já que as plantas indesejáveis não ficaram confiáveis nem no drone.", "Modelo"),
          topico(f"em cada rodada um grupo de voos ficou fora do treinamento e foi usado só para testar. Comparei com a regra anterior, de NDVI menor que {br(C.NDVI_SOLO, 1)} e entre {br(C.NDVI_SOLO, 1)} e {br(C.NDVI_BOM, 1)}, e com o NDVI usando limites ajustados pelo drone (Tabela 2).", "Teste"),
          KeepTogether([Spacer(1, 4), Paragraph("Tabela 2 – Desempenho no Sentinel-2 em voos fora do treinamento", LEG),
-          tabela([["Método", "R²", "RMSE (%)", "Degradação forte encontrada", "Acerto do nível"], ls("Regra anterior de NDVI", Ra), ls("NDVI ajustado com o drone", Rn), ls("Modelo treinado com o drone", Rm)],
+          tabela([["Método", "R²", "RMSE (%)", f"Degradação {tl} encontrada", "Acerto do nível"], ls("Regra anterior de NDVI", Ra), ls("NDVI ajustado com o drone", Rn), ls("Modelo treinado com o drone", Rm)],
                  [LARG * x for x in (.36, .1, .14, .22, .18)], direita=(1, 2, 3, 4)), Spacer(1, 3), Paragraph(f"Nota: R² e RMSE da porcentagem de solo descoberto, nos mesmos {br(Rm['n'], 0)} pixels.<br/>Fonte: elaborada pelo autor (2026).", FON)]),
          topico(f"O modelo treinado com o drone explicou {br(100 * Rm['r2'], 0)}% da variação do solo descoberto, e a regra anterior, {br(100 * Ra['r2'], 0)}%. Boa parte da melhora já aparece quando só se ajusta o limite do NDVI com o drone, que chegou a {br(100 * Rn['r2'], 0)}%."),
          topico(f"Considerando a média de cada voo, o satélite deu o mesmo nível do drone em {pv['mesmo_nivel']} dos {pv['voos']} voos."),
          topico(f"O {C.EXEMPLOS_SATELITE[0]} mostra bem a diferença. O pasto está seco, mas cobre o solo. A regra anterior marcou quase tudo como moderado, e o modelo novo ficou quase igual ao drone, com {br(svo(C.EXEMPLOS_SATELITE[0]).satelite, 0)}% de solo descoberto contra {br(svo(C.EXEMPLOS_SATELITE[0]).drone, 0)}% (Figura 3)."),
-         topico(f"Depois o modelo foi aplicado em toda a região, nas áreas de campo do WorldCover (ZANAGA et al., 2022). Dos {br(Rg['pasto_ha'], 0)} ha de pasto, {br(hc, 0)} ha foram classificados e {br(hn['Forte'], 0)} ha deles ({br(100 * hn['Forte'] / hc, 0)}%) ficaram com degradação forte (Figura 4). Os outros {br(Rg['fora_do_dominio_ha'], 0)} ha são muito diferentes do que foi voado, e preferi deixar sem classificação."),
+         topico(f"Depois o modelo foi aplicado em toda a região, nas áreas de campo do WorldCover (ZANAGA et al., 2022). Dos {br(Rg['pasto_ha'], 0)} ha de pasto, {br(hc, 0)} ha foram classificados e {br(hn[TOP], 0)} ha deles ({br(100 * hn[TOP] / hc, 0)}%) ficaram com degradação {tl} (Figura 4). Os outros {br(Rg['fora_do_dominio_ha'], 0)} ha são muito diferentes do que foi voado, e preferi deixar sem classificação."),
          KeepTogether([Spacer(1, 3), Paragraph("Figura 3 – Nível pelo solo descoberto no drone e no Sentinel-2, em voos fora do treinamento", LEG), img(Sat.exemplos(M, PS, C.EXEMPLOS_SATELITE, FIG / "pdf_sat_exemplos.png", LARG / cm * .94), .94), Paragraph("Fonte: elaborada pelo autor (2026).", FON)]),
          KeepTogether([Spacer(1, 3), Paragraph("Figura 4 – Nível de degradação pelo solo descoberto no pasto da região, Sentinel-2 com referência do drone", LEG), img(Sat.regiao(M, PS, VS, FIG / "pdf_sat_regiao.jpg", LARG / cm)), Paragraph("Fonte: elaborada pelo autor (2026).", FON)]),
          Paragraph("4 LIMITAÇÕES", H1),
@@ -241,12 +251,12 @@ def main():
          topico("Estradas e pátios de terra entraram como solo descoberto, pois não tenho o limite dos pastos para tirar essas partes."),
          *([topico((f"Dos {ext(len(falta))} voos sem fotos, {ext(voc)} são de voçoroca. " if voc else (f"{ext(len(falta)).capitalize()} voos estão sem fotos. " if len(falta) else ""))
                    + "".join(f"O {r.ponto} está incompleto, com {r.disparos_completos} dos {r.disparos_na_base} disparos. " for r in inc.itertuples()) + "Com esses voos completos, a média provavelmente seria pior.")] if len(falta) or len(inc) else []),
-         topico(f"No Sentinel-2, os níveis ausente e forte ficaram bem separados ({br(100 * mt[0, 0] / mt[0].sum(), 0)}% e {br(100 * mt[3, 3] / mt[3].sum(), 0)}% de acerto), mas os do meio se confundem muito: {br(100 * mt[1, 1] / mt[1].sum(), 0)}% no baixo e {br(100 * mt[2, 2] / mt[2].sum(), 0)}% no moderado."),
+         topico(f"No Sentinel-2, os níveis {adj(C.NIVEIS[0])} e {adj(TOP)} ficaram bem separados ({acerto(0)}% e {acerto(C.N_NIVEIS - 1)}% de acerto){sat_meio}."),
          topico(f"O satélite também erra mais onde o solo aparece em manchas pequenas no meio da vegetação. No {rotv(sub[0].voo)} deu {br(sub[0].satelite, 0)}% de solo, contra {br(sub[0].drone, 0)}% no drone, e no {rotv(sub[1].voo)}, {br(sub[1].satelite, 0)}% contra {br(sub[1].drone, 0)}%."),
          Paragraph("5 PONTOS PARA DISCUTIR", H1),
          topico(f"O livro não diz qual nível usar quando os indicadores não concordam. Usei o pior deles, mas a Tabela 5.4 também traz a opção de somar solo descoberto e plantas indesejáveis. Pela soma, " + (f"{ext(len(msoma))} voo{'s' if len(msoma) > 1 else ''} mudaria{'m' if len(msoma) > 1 else ''} de nível: {e_(msoma)}." if len(msoma) else "nenhum voo mudaria de nível.")),
          topico("Considerei o capim seco e a palha como planta desejável, porque em junho boa parte do pasto já está seca. Preciso confirmar se esse é o entendimento correto."),
-         topico("No mapa do satélite, talvez seja melhor juntar os níveis baixo e moderado, ou usar direto a porcentagem de solo descoberto."),
+         *([topico(f"No mapa do satélite, talvez seja melhor juntar os níveis {C.juntar(adj(n) for n in C.MEIO)}, ou usar direto a porcentagem de solo descoberto.")] if len(C.MEIO) >= 2 else []),
          topico("A máscara de pasto do WorldCover é de 2021. Se for possível conseguir a do MapBiomas, o mapa da região pode ser refeito com ela."),
          topico("Falta a validação em campo, principalmente para identificar as plantas indesejáveis e verificar o que é a vegetação acima de 1 m."),
          Paragraph("REFERÊNCIAS", H1),

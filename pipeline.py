@@ -331,6 +331,13 @@ def conferir():
         v = getattr(P, n)
         print(f"{'✓' if v and Path(v).exists() else ('–' if v is None else '✗')} {n:<16} {v if v is not None else '(não usado)'}")
     print(f"  {len(voos)} voos em FOTOS; resultados em {P.SAIDA_DRONE}")
+    # classes, níveis, limites e cores: a mesma checagem que as etapas fazem ao começar
+    r = subprocess.run([str(P.PYTHON), "-c", "import config"], cwd=CODIGO / "drone", capture_output=True, text=True,
+                       env=dict(os.environ, FASE2_CONFIG=str(CONFIGURACAO), PYTHONIOENCODING="utf-8"))
+    if r.returncode:
+        print(f"✗ CONFIGURAÇÃO     {(r.stderr.strip().splitlines() or ['erro ao ler a configuração'])[-1]}")
+    else:
+        print(f"✓ NÍVEIS           {', '.join(P.NIVEIS)} (solo: {', '.join(map(str, P.LIM_SOLO))}%)")
 
 
 def arquivos():

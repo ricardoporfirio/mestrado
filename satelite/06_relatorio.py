@@ -13,7 +13,16 @@ def main():
     V = json.loads((S.RES / "tabelas" / "validacao.json").read_text()); D = json.loads((S.DADOS / "deslocamento.json").read_text()); C = json.loads((S.DADOS / "composicao.json").read_text())
     v = pd.read_csv(S.RES / "tabelas" / "solo_por_voo.csv"); A, N, M, T = V["regra_antiga_ndvi"], V["ndvi_calibrado_drone"], V["modelo_drone_satelite"], V["modelo_todos_os_pixels"]; R = V["regiao"]; m = np.array(T["matriz"]); g = V["ganho_r2_sobre_ndvi_calibrado"]["ic95"]
     L = lambda n, x: f"| {n} | {br(x['r2'], 2)} | {br(x['rmse'], 0)} | {br(100 * x['forte_acha'], 0)}% | {br(100 * x['forte_certo'], 0)}% | {br(100 * x['acerto_nivel'], 0)}% |"
-    NV = list(S.CD.NIVEIS); H = R["por_nivel_ha"]; av = sum(H.values()); rot = S.rotulo
+    NV = list(S.CD.NIVEIS); H = R["por_nivel_ha"]; av = sum(H.values()); rot = S.rotulo; TOP, tl = S.CD.TOPO, S.CD.TOPO.lower()
+    ac = lambda k: br(100 * m[k, k] / m[k].sum(), 0) if m[k].sum() else "—"
+    meio = S.CD.MEIO
+    if len(meio) >= 2:
+        dificil = (f'- **Níveis intermediários são difíceis.** O modelo separa bem "{NV[0].lower()}" (acerta {ac(0)}%) e "{tl}" ({ac(len(NV) - 1)}%), mas acerta só '
+                   + S.CD.juntar([f'{ac(1)}% dos pixels "{meio[0].lower()}"', *(f'{ac(k)}% dos "{n.lower()}"' for k, n in enumerate(meio[1:], 2))])
+                   + f", que costumam ir para o nível vizinho. Para decisão, use a % de solo ou agrupe esses {'dois' if len(meio) == 2 else len(meio)} níveis.")
+    else:
+        dificil = (f'- **Acerto por nível:** ' + S.CD.juntar(f'{ac(k)}% dos pixels "{n.lower()}"' for k, n in enumerate(NV))
+                   + ".")
     dd = lambda c: pd.Timestamp(c[-10:]); dv = pd.to_datetime([S.CD.data_voo(x) for x in v.voo]); dmin, dmax = dv.min(), dv.max()
     sub = (v.drone - v.satelite).sort_values(ascending=False); sub = [rot(v.voo[i]) for i in sub.index[:2]]
     ex = next((x for x in v.voo if rot(x) == S.EXEMPLOS[0]), v.voo.iloc[0])
@@ -23,8 +32,8 @@ def main():
 
 - O mapa de cobertura feito com o drone foi resumido em pixels de 10 × 10 m e usado para treinar a classificação do satélite na mesma região.
 - **O drone melhora a classificação.** Em voos que o modelo não viu, ele explica {br(100 * M['r2'], 0)}% da variação do solo descoberto (R² de {br(M['r2'], 2)}), contra {br(100 * A['r2'], 0)}% da regra antiga de NDVI.
-- Ele encontra {br(100 * T['forte_acha'], 0)}% dos pixels de degradação forte (nos {br(T['n'], 0)} pixels de teste, com ou sem imagem limpa em junho e julho) e dá o mesmo nível do drone em {V['por_voo']['mesmo_nivel']} dos {V['por_voo']['voos']} voos.
-- Na região foram mapeados {br(R['pasto_ha'], 0)} ha de pasto. Em {br(av, 0)} ha o modelo tem apoio do que o drone mostrou, e ali {br(H['Forte'], 0)} ha ({br(100 * H['Forte'] / av, 0)}%) têm degradação forte pelo solo descoberto.
+- Ele encontra {br(100 * T['forte_acha'], 0)}% dos pixels de degradação {tl} (nos {br(T['n'], 0)} pixels de teste, com ou sem imagem limpa em junho e julho) e dá o mesmo nível do drone em {V['por_voo']['mesmo_nivel']} dos {V['por_voo']['voos']} voos.
+- Na região foram mapeados {br(R['pasto_ha'], 0)} ha de pasto. Em {br(av, 0)} ha o modelo tem apoio do que o drone mostrou, e ali {br(H[TOP], 0)} ha ({br(100 * H[TOP] / av, 0)}%) têm degradação {tl} pelo solo descoberto.
 
 ![Mapa da região](resultados/mapas/regiao_nivel.png)
 
@@ -34,7 +43,7 @@ def main():
 
 Todos os métodos foram testados nos mesmos {br(M['n'], 0)} pixels, sempre em voos fora do treino:
 
-| Método no satélite | R² do solo | Erro típico (pontos de %) | Acha a degradação forte | Acerta quando diz forte | Acerta o nível |
+| Método no satélite | R² do solo | Erro típico (pontos de %) | Acha a degradação {tl} | Acerta quando diz {tl} | Acerta o nível |
 |---|---:|---:|---:|---:|---:|
 {L(f'Regra antiga da fase 2 (NDVI {br(S.NDVI_SOLO)} e {br(S.NDVI_BOM)})', A)}
 {L('NDVI, com limites calibrados pelo drone', N)}
@@ -79,7 +88,7 @@ Cada estimativa do satélite foi feita por um modelo que não usou aquele voo.
 ## Limitações
 
 - **Só solo descoberto.** A planta indesejável não entrou: no drone ela já era pouco confiável, e em 10 m se mistura mais. O nível aqui é um mínimo.
-- **Níveis intermediários são difíceis.** O modelo separa bem "ausente" (acerta {br(100 * m[0, 0] / m[0].sum(), 0)}%) e "forte" ({br(100 * m[3, 3] / m[3].sum(), 0)}%), mas acerta só {br(100 * m[1, 1] / m[1].sum(), 0)}% dos pixels "baixa" e {br(100 * m[2, 2] / m[2].sum(), 0)}% dos "moderada", que costumam ir para o nível vizinho. Para decisão, use a % de solo ou agrupe esses dois níveis.
+{dificil}
 - **Subestima onde o solo aparece em manchas pequenas**, entre árvores ou moitas. Os casos mais visíveis são o {sub[0]} e o {sub[1]}.
 - **A referência é o mapa do drone, não o campo.** Os erros dele passam para o satélite.
 - **Vale para esta área ({S.NOME_AREA}) em {dmax.year}.** Em outra região ou ano é preciso voar e treinar de novo.

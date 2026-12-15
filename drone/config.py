@@ -5,6 +5,8 @@ Embrapa, 2026. Cap. 5, Mata Atlântica (MARTINS, C. E. et al.), p. 61–79.
 """
 import importlib.util
 import os
+import re
+import unicodedata
 from pathlib import Path
 
 
@@ -55,24 +57,63 @@ ARVORES, FOLHAS_MIN, MAX_ATRIBUTOS, CORTE_INDESEJAVEL = P.ARVORES, P.FOLHAS_MIN,
 # ----------------------------------------------------------------- critérios do livro (Tabela 5.4) e altura
 NIVEIS = list(P.NIVEIS)
 LIM_SOLO, LIM_INDESEJAVEIS, LIM_SOMA = tuple(P.LIM_SOLO), tuple(P.LIM_INDESEJAVEIS), tuple(P.LIM_SOMA)
+N_NIVEIS = len(NIVEIS)
+
+
+def chave(nome):
+    """Nome sem acento, em minúsculas, para nomes de colunas (Moderada -> moderada)."""
+    s = unicodedata.normalize("NFKD", str(nome)).encode("ascii", "ignore").decode().lower()
+    return re.sub(r"[^a-z0-9]+", "_", s).strip("_")
+
+
+if N_NIVEIS < 2:
+    raise ValueError("NIVEIS precisa de pelo menos 2 níveis")
+if len({chave(n) for n in NIVEIS}) != N_NIVEIS or "duvidosa" in {chave(n) for n in NIVEIS}:
+    raise ValueError("Os nomes em NIVEIS precisam ser diferentes entre si (sem contar acentos) e não podem ser 'Duvidosa'")
+for _nome, _lim in (("LIM_SOLO", LIM_SOLO), ("LIM_INDESEJAVEIS", LIM_INDESEJAVEIS), ("LIM_SOMA", LIM_SOMA)):
+    if len(_lim) != N_NIVEIS - 1:
+        raise ValueError(f"{_nome} tem {len(_lim)} valores, mas NIVEIS tem {N_NIVEIS} níveis: são precisos {N_NIVEIS - 1} limites "
+                         f"(um a menos que o número de níveis), em ordem crescente")
+    if any(b <= a for a, b in zip(_lim, _lim[1:])):
+        raise ValueError(f"{_nome} precisa estar em ordem crescente: {_lim}")
+TOPO = NIVEIS[-1]                                   # nível mais grave (Forte, no livro)
+MEIO = NIVEIS[1:-1]                                 # níveis intermediários, do menos para o mais grave
+COD_DUVIDOSA, COD_SEM_AVALIACAO = N_NIVEIS + 1, N_NIVEIS + 2   # códigos nos mapas, depois dos níveis (1..N)
 ALTURA_DUVIDOSA, SALIENCIA_MIN, AREA_MIN_DUVIDOSA = P.ALTURA_DUVIDOSA, P.SALIENCIA_MIN, P.AREA_MIN_DUVIDOSA
 DUVIDOSA_CELULA, MIN_AVALIADO = P.DUVIDOSA_CELULA, P.MIN_AVALIADO
 NDVI_SOLO, NDVI_BOM = P.NDVI_SOLO, P.NDVI_BOM
 SOLO_SEGURO_NDVI, SOLO_SEGURO_NGRDI, SOLO_SEGURO_BRILHO = P.SOLO_SEGURO_NDVI, P.SOLO_SEGURO_NGRDI, P.SOLO_SEGURO_BRILHO
 
 
+_f = lambda x: f"{x:g}".replace(".", ",")
+
+
 def tabela_livro(formato="md"):
-    """Linhas da Tabela 5.4 com os limites configurados: [indicador, ausente, baixa, moderada, forte]."""
+    """Linhas da Tabela 5.4 com os limites configurados: [indicador, um texto por nível]."""
     s, i, u = LIM_SOLO, LIM_INDESEJAVEIS, LIM_SOMA
-    f = lambda x: f"{x:g}".replace(".", ",")
+    f = _f
+    meio = lambda l, m: [m(a, b) for a, b in zip(l, l[1:])]
     if formato == "md":
-        faixa = lambda l: [f"≤ {f(l[0])}", f"{f(l[0])}–{f(l[1])}", f"{f(l[1])}–{f(l[2])}", f"> {f(l[2])}"]
-        des = [f"≥ {f(100 - u[0])}", f"{f(100 - u[1])}–{f(100 - u[0])}", f"{f(100 - u[2])}–{f(100 - u[1])}", f"≤ {f(100 - u[2])}"]
+        faixa = lambda l: [f"≤ {f(l[0])}", *meio(l, lambda a, b: f"{f(a)}–{f(b)}"), f"> {f(l[-1])}"]
+        des = [f"≥ {f(100 - u[0])}", *meio(u, lambda a, b: f"{f(100 - b)}–{f(100 - a)}"), f"≤ {f(100 - u[-1])}"]
         return [["Solo descoberto (%)", *faixa(s)], ["Plantas indesejáveis (%)", *faixa(i)], ["Plantas desejáveis (%)", *des],
-                ["Solo + indesejáveis (sugestão unificada)", f"≤ {f(u[0])}", f"{f(u[0])}–{f(u[1])}", f"{f(u[1])}–{f(u[2])}", f"≥ {f(u[2])}"]]
-    faixa = lambda l: [f"até {f(l[0])}%", f"{f(l[0])} a {f(l[1])}%", f"{f(l[1])} a {f(l[2])}%", f"mais de {f(l[2])}%"]
-    des = [f"{f(100 - u[0])}% ou mais", f"{f(100 - u[1])} a {f(100 - u[0])}%", f"{f(100 - u[2])} a {f(100 - u[1])}%", f"até {f(100 - u[2])}%"]
+                ["Solo + indesejáveis (sugestão unificada)", f"≤ {f(u[0])}", *meio(u, lambda a, b: f"{f(a)}–{f(b)}"), f"≥ {f(u[-1])}"]]
+    faixa = lambda l: [f"até {f(l[0])}%", *meio(l, lambda a, b: f"{f(a)} a {f(b)}%"), f"mais de {f(l[-1])}%"]
+    des = [f"{f(100 - u[0])}% ou mais", *meio(u, lambda a, b: f"{f(100 - b)} a {f(100 - a)}%"), f"até {f(100 - u[-1])}%"]
     return [["Solo descoberto", *faixa(s)], ["Plantas indesejáveis", *faixa(i)], ["Plantas desejáveis", *des]]
+
+
+def rotulos_solo(depois_do_primeiro="%"):
+    """Legenda dos níveis só pelo solo descoberto (satélite): 'Ausente (até 10%)', 'Baixa (10 a 20%)'..."""
+    L = LIM_SOLO
+    return [f"{NIVEIS[0]} (até {_f(L[0])}{depois_do_primeiro})", *(f"{NIVEIS[k]} ({_f(L[k - 1])} a {_f(L[k])}%)" for k in range(1, N_NIVEIS - 1)),
+            f"{NIVEIS[-1]} (mais de {_f(L[-1])}%)"]
+
+
+def juntar(itens, e="e"):
+    """['a'] -> 'a'; ['a', 'b'] -> 'a e b'; ['a', 'b', 'c'] -> 'a, b e c'."""
+    itens = list(itens)
+    return "" if not itens else itens[0] if len(itens) == 1 else ", ".join(itens[:-1]) + f" {e} " + itens[-1]
 QUADRADO, TRANSECTO, PASSO = P.QUADRADO, P.TRANSECTO, P.PASSO_TRANSECTO
 
 # ----------------------------------------------------------------- índice de risco
@@ -82,6 +123,8 @@ AHP_GRUPOS, AHP_MEIO, NOTA_SOLO, NOTA_SOMA, CLASSES_RISCO = P.AHP_GRUPOS, P.AHP_
 
 # ----------------------------------------------------------------- cores
 CORES_NIVEL, COR_DUVIDOSA, CORES_RISCO = P.CORES_NIVEL, P.COR_DUVIDOSA, P.CORES_RISCO
+if len(CORES_NIVEL) != N_NIVEIS:
+    raise ValueError(f"CORES_NIVEL tem {len(CORES_NIVEL)} cores, mas NIVEIS tem {N_NIVEIS} níveis: é preciso uma cor por nível")
 
 # ----------------------------------------------------------------- relatórios
 AUTOR, ORIENTADOR, PROGRAMA, LOCAL_DATA, TITULO_PDF = P.AUTOR, P.ORIENTADOR, P.PROGRAMA, P.LOCAL_DATA, P.TITULO_PDF

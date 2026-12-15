@@ -11,8 +11,7 @@ import config as C
 
 SAT = C.SAIDA_SATELITE
 X0, Y1, *_ = C.grade_satelite()                # canto da grade de 10 m
-_L = C.LIM_SOLO
-ROT = [f"{C.NIVEIS[0]} (até {_L[0]}%)", f"{C.NIVEIS[1]} ({_L[0]} a {_L[1]}%)", f"{C.NIVEIS[2]} ({_L[1]} a {_L[2]}%)", f"{C.NIVEIS[3]} (mais de {_L[2]}%)"]
+ROT = C.rotulos_solo()
 CN = {i + 1: c for i, c in enumerate(C.CORES_NIVEL)}
 
 
@@ -42,7 +41,7 @@ def exemplos(M, P, finais, destino, larg_cm):
                 g = np.zeros((l1 - l0, c1 - c0), "uint8"); ok = np.isfinite(x); g[q.lin[ok] - l0, q.col[ok] - c0] = niv(x[ok]); M.cat(ax, g, CN, (0, ww, 0, hh))
             M.moldura(ax, ww, hh, grade=False); ax.set_facecolor("white"); [s.set_visible(False) for s in ax.spines.values()]
         y -= vao
-    fig.legend(handles=[Patch(color=CN[i + 1], label=r) for i, r in enumerate(ROT)], loc="lower center", ncol=4, frameon=False, fontsize=8.2, handlelength=1.1, columnspacing=1.4, bbox_to_anchor=(.5, -.004))
+    fig.legend(handles=[Patch(color=CN[i + 1], label=r) for i, r in enumerate(ROT)], loc="lower center", ncol=len(ROT), frameon=False, fontsize=8.2, handlelength=1.1, columnspacing=1.4, bbox_to_anchor=(.5, -.004))
     fig.savefig(destino, dpi=230, facecolor="white"); plt.close(fig)
     return destino
 
@@ -53,7 +52,7 @@ def regiao(M, P, V, destino, larg_cm):
     with rasterio.open(SAT / "dados" / "agosto.tif") as s:
         a = s.read([3, 2, 1]).transpose(1, 2, 0)
     f = (np.clip(a / .24, 0, 1) ** .75).mean(2); cinza = np.repeat((.6 + .38 * f)[..., None], 3, 2); h, w = nv.shape; e = (0, w / 100, 0, h / 100)
-    lm = larg_cm * .66; am = lm * h / w; fig = plt.figure(figsize=(larg_cm / 2.54, (am + .1) / 2.54)); ax = fig.add_axes([.003, .05 / (am + .1), .66, am / (am + .1)]); ax.imshow(cinza, extent=e); M.cat(ax, nv, {**CN, 5: "#5b666d"}, e)
+    lm = larg_cm * .66; am = lm * h / w; fig = plt.figure(figsize=(larg_cm / 2.54, (am + .1) / 2.54)); ax = fig.add_axes([.003, .05 / (am + .1), .66, am / (am + .1)]); ax.imshow(cinza, extent=e); M.cat(ax, nv, {**CN, C.N_NIVEIS + 1: "#5b666d"}, e)
     c = P.groupby("voo")[["x", "y"]].mean(); ax.scatter((c.x - X0) / 1000, h / 100 - (Y1 - c.y) / 1000, s=17, facecolor="none", edgecolor="black", lw=1, zorder=8)
     ax.set_xlim(0, w / 100); ax.set_ylim(0, h / 100); ax.set_xticks([]); ax.set_yticks([]); [s.set_linewidth(.6) for s in ax.spines.values()]
     ax.plot([.4, 2.4], [.35, .35], color="black", lw=2.2, solid_capstyle="butt"); ax.text(1.4, .48, "2 km", ha="center", va="bottom", fontsize=7.5, bbox=dict(fc="white", ec="none", alpha=.8, pad=.8))

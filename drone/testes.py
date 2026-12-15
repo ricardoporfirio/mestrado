@@ -2,6 +2,7 @@
 import importlib.util
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import numpy as np
 
@@ -13,7 +14,16 @@ spec = importlib.util.spec_from_file_location("modelo", Path(__file__).with_name
 M = importlib.util.module_from_spec(spec); spec.loader.exec_module(M)
 
 
+# Os testes da Tabela 5.4 usam os valores do livro, qualquer que seja a configuração do notebook.
+LIVRO = dict(LIM_SOLO=(10, 20, 30), LIM_INDESEJAVEIS=(10, 20, 30), LIM_SOMA=(20, 40, 60),
+             NOTA_SOLO=([0, 10, 20, 30, 60], [1, 2, 3, 4, 5]), NOTA_SOMA=([0, 20, 40, 60, 100], [1, 2, 3, 4, 5]))
+
+
 class Tabela54(unittest.TestCase):
+    def setUp(self):
+        for k, v in LIVRO.items():
+            p = mock.patch.object(C, k, v); p.start(); self.addCleanup(p.stop)
+
     def test_limites_solo(self):
         n = R.nivel_por_limites([0, 10, 10.1, 20, 20.1, 30, 30.1, np.nan], C.LIM_SOLO)
         self.assertEqual(n.tolist(), [0, 0, 1, 1, 2, 2, 3, -1])
@@ -40,6 +50,23 @@ class Tabela54(unittest.TestCase):
         self.assertAlmostEqual(float(R.nota_condicao(30, 0)), 4)
         self.assertAlmostEqual(float(R.nota_condicao(0, 0)), 1)
         self.assertTrue(np.isnan(R.nota_condicao(np.nan, np.nan)))
+
+
+class OutrosNumerosDeNiveis(unittest.TestCase):
+    def test_tres_niveis(self):
+        n = R.nivel_por_limites([5, 10, 15, 20, 25, np.nan], (10, 20))
+        self.assertEqual(n.tolist(), [0, 0, 1, 1, 2, -1])
+        self.assertEqual(R.nivel_por_limites([20, 39.9, 40, 50], (20, 40), ultimo_inclusivo=True).tolist(), [0, 1, 2, 2])
+
+    def test_dois_niveis(self):
+        self.assertEqual(R.nivel_por_limites([5, 20, 20.1], (20,)).tolist(), [0, 0, 1])
+
+    def test_tabela_com_tres_niveis(self):
+        with mock.patch.multiple(C, LIM_SOLO=(10, 25), LIM_INDESEJAVEIS=(10, 25), LIM_SOMA=(25, 50)):
+            for formato in ("md", "pdf"):
+                self.assertTrue(all(len(l) == 4 for l in C.tabela_livro(formato)))
+            self.assertEqual(C.tabela_livro("pdf")[0][1:], ["até 10%", "10 a 25%", "mais de 25%"])
+            self.assertEqual(C.tabela_livro("pdf")[2][1:], ["75% ou mais", "50 a 75%", "até 50%"])
 
 
 class Altura(unittest.TestCase):

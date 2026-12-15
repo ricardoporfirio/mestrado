@@ -44,7 +44,7 @@ def por_voo(P):
             M.moldura(a, w * 10, h * 10, grade=False); a.set_title(t, fontsize=10.5, loc="left")
         H = fig.get_figheight(); fig.subplots_adjust(left=.01, right=.99, top=1 - .8 / H, bottom=.5 / H, wspace=.04)
         fig.text(.01, 1 - .3 / H, f"{S.NOME_AREA} — {rot(v)}", fontsize=15, weight="bold", va="center"); fig.text(.99, 1 - .3 / H, "Este voo não entrou no treino do modelo mostrado aqui", fontsize=10, ha="right", va="center", color=M.SUAVE)
-        fig.legend(handles=[Patch(color=CN[i + 1], label=r) for i, r in enumerate(ROT)], loc="lower center", ncol=4, frameon=False, fontsize=9.5, handlelength=1.1)
+        fig.legend(handles=[Patch(color=CN[i + 1], label=r) for i, r in enumerate(ROT)], loc="lower center", ncol=len(ROT), frameon=False, fontsize=9.5, handlelength=1.1)
         fig.savefig(d / f"{v}.png", dpi=130, facecolor="white"); plt.close(fig)
 
 
@@ -60,10 +60,10 @@ def regiao(P):
         fig.subplots_adjust(left=.055, right=.985, top=.905, bottom=.1); fig.text(.055, .968, t, fontsize=16, weight="bold", va="center"); fig.text(.055, .936, sub, fontsize=10.5, color=M.SUAVE, va="center")
         ax.annotate("N", xy=(.965, .975), xytext=(.965, .91), xycoords="axes fraction", ha="center", va="center", fontsize=12, weight="bold", bbox=dict(boxstyle="circle,pad=.2", fc="white", ec="black"), arrowprops=dict(fc="white", ec="black", width=4, headwidth=11), zorder=9)
         return fig, ax
-    n = [(nv == i).sum() / 100 for i in range(1, 6)]; CR = {**CN, 5: "#5b666d"}
+    FORA = CD.N_NIVEIS + 1; n = [(nv == i).sum() / 100 for i in range(1, FORA + 1)]; CR = {**CN, FORA: "#5b666d"}
     fig, ax = base(f"Solo descoberto no pasto ({S.NOME_AREA}), estimado pelo Sentinel-2 com base no drone", f"Pixel de 10 × 10 m · {br(sum(n), 0)} ha de pasto (ESA WorldCover) · cinza-claro: mata, água, cidade e outros usos"); ax.imshow(cinza, extent=ext)
     M.cat(ax, nv, CR, ext); ax.scatter(cx, cy, s=46, facecolor="none", edgecolor="black", lw=1.6, zorder=8)
-    fig.legend(handles=[Patch(color=CN[i + 1], label=f"{r}: {br(n[i], 0)} ha") for i, r in enumerate(ROT)] + [Patch(color=CR[5], label=f"Diferente do que o drone mostrou: {br(n[4], 0)} ha"), plt.Line2D([], [], marker="o", ls="", mfc="none", mec="black", mew=1.6, label="Voos de drone")], loc="lower center", ncol=3, frameon=False, fontsize=9.5, handlelength=1.1, columnspacing=1.3, bbox_to_anchor=(.52, .008))
+    fig.legend(handles=[Patch(color=CN[i + 1], label=f"{r}: {br(n[i], 0)} ha") for i, r in enumerate(ROT)] + [Patch(color=CR[FORA], label=f"Diferente do que o drone mostrou: {br(n[-1], 0)} ha"), plt.Line2D([], [], marker="o", ls="", mfc="none", mec="black", mew=1.6, label="Voos de drone")], loc="lower center", ncol=3, frameon=False, fontsize=9.5, handlelength=1.1, columnspacing=1.3, bbox_to_anchor=(.52, .008))
     fig.savefig(S.RES / "mapas" / "regiao_nivel.png", dpi=170, facecolor="white"); plt.close(fig)
     fig, ax = base("Porcentagem de solo descoberto em cada pixel", "Escuro: áreas pouco parecidas com as que o drone mostrou, onde a estimativa tem menos apoio"); ax.imshow(cinza, extent=ext)
     cm = LinearSegmentedColormap.from_list("s", ["#f6ece4", "#d98b5f", "#7a2a0c"]); im = ax.imshow(np.where((so >= 0) & (fo == 1), so, np.nan), extent=ext, cmap=cm, vmin=0, vmax=60, interpolation="nearest")

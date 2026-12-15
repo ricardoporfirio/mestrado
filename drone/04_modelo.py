@@ -161,8 +161,8 @@ def main():
         aval = mapeada & ~e_duv & (base >= C.MIN_AVALIADO / 100 * f * f)
         solo, ind = np.where(aval, solo, np.nan), np.where(aval, ind, np.nan)
         nv = R.niveis(solo, ind)
-        # mapa: 1–4 níveis do livro, 5 duvidosa, 6 sem avaliação (sombra, construção)
-        mapa = np.where(aval, nv["final"] + 1, np.where(e_duv, 5, np.where(mapeada, 6, 0))).astype("uint8")
+        # mapa: 1..N níveis do livro, N+1 duvidosa, N+2 sem avaliação (sombra, construção)
+        mapa = np.where(aval, nv["final"] + 1, np.where(e_duv, C.COD_DUVIDOSA, np.where(mapeada, C.COD_SEM_AVALIACAO, 0))).astype("uint8")
         pct, asp = relevo(voo, mapa.shape)
         ids, nsolo, tab_s = solos(T, mapa.shape)
         notas = dict(condicao=R.nota_condicao(solo, ind), declividade=R.nota_tabela(np.nan_to_num(pct), C.DECLIVIDADE),
@@ -171,8 +171,9 @@ def main():
         risco = np.where(aval, R.nota_tabela(np.nan_to_num(ird), C.CLASSES_RISCO), 0)
         risco = np.where(e_duv, 4, risco).astype("uint8")
         tif(f"{voo}_nivel_degradacao.tif", mapa, T, 0, ["nivel"],
-            {**{i + 1: c for i, c in enumerate(C.CORES_NIVEL)}, 5: C.COR_DUVIDOSA, 6: "#9aa0a0"},
-            classe_1="Ausente", classe_2="Baixa", classe_3="Moderada", classe_4="Forte", classe_5="Duvidosa (vegetação > 1 m)", classe_6="Sem avaliação")
+            {**{i + 1: c for i, c in enumerate(C.CORES_NIVEL)}, C.COD_DUVIDOSA: C.COR_DUVIDOSA, C.COD_SEM_AVALIACAO: "#9aa0a0"},
+            **{f"classe_{i + 1}": n for i, n in enumerate(C.NIVEIS)}, **{f"classe_{C.COD_DUVIDOSA}": "Duvidosa (vegetação > 1 m)",
+                                                                       f"classe_{C.COD_SEM_AVALIACAO}": "Sem avaliação"})
         tif(f"{voo}_risco.tif", risco, T, 0, ["risco"], {**C.CORES_RISCO, 4: C.COR_DUVIDOSA},
             classe_1="Baixo", classe_2="Intermediário", classe_3="Alto", classe_4="Duvidosa (vegetação > 1 m)")
         tif(f"{voo}_fatores.tif", np.stack([np.where(mapeada, a, np.nan) for a in
@@ -193,7 +194,7 @@ def main():
         tr = transectos(cob, Tp, ha.sum(), am); tr.insert(0, "voo", voo); amostras.append(tr)
         ta = tr[tr.avaliado] if len(tr) else tr
         ts, ti = (float(ta.solo_pct.mean()), float(ta.indesejaveis_pct.mean())) if len(ta) else (np.nan, np.nan)
-        mc = {k: 100 * float((mapa[aval | e_duv] == k).mean()) for k in range(1, 6)}
+        mc = {k: 100 * float((mapa[aval | e_duv] == k).mean()) for k in range(1, C.COD_DUVIDOSA + 1)}
         cl = pd.DataFrame(dict(voo=voo, solo=solo[aval], ind=ind[aval], duv=duv[aval], risco=risco[aval], ird=ird[aval], pct=pct[aval], asp=asp[aval],
                                nivel=nv["final"][aval], **{f"n_{k}": notas[k][aval] for k in W}))
         cel.append(cl)
@@ -205,7 +206,7 @@ def main():
             nivel=C.NIVEIS[nvv["final"]], nivel_solo=C.NIVEIS[nvv["solo"]], nivel_indesejaveis=C.NIVEIS[nvv["indesejaveis"]], nivel_soma=C.NIVEIS[nvv["soma"]], **alt,
             transecto_pontos=len(ta), transecto_comprimento_m=int(tr.comprimento_m.iloc[0]) if len(tr) else 0, transecto_solo_pct=ts, transecto_indesejaveis_pct=ti,
             transecto_nivel=C.NIVEIS[int(R.niveis(ts, ti)["final"])] if np.isfinite(ts) else "",
-            **{f"cel_{k}_pct": mc[i + 1] for i, k in enumerate(("ausente", "baixa", "moderada", "forte", "duvidosa"))},
+            **{f"cel_{C.chave(k)}_pct": mc[i + 1] for i, k in enumerate([*C.NIVEIS, "Duvidosa"])},
             indice_risco=float(np.nanmean(ird)), **{f"risco_{k}_pct": 100 * float((risco[aval] == i).mean()) for i, k in ((1, "baixo"), (2, "intermediario"), (3, "alto"))},
             declividade_pct=float(np.nanmean(pct[aval])), faces_norte_pct=100 * float((notas["orientacao"][aval] >= 4).mean()),
             solo_unidade=str(tab_s.loc[int(sp.iloc[0])].get("unidade", "")) if len(sp) and sp.iloc[0] > 0 else "",

@@ -36,6 +36,29 @@ python3 pipeline.py --de cobertura
 
 Antes de fazer commit do notebook, limpe as saídas (*Clear All Outputs*), para não enviar imagens ao repositório.
 
+### Mudar o número de níveis de degradação
+
+Os níveis são os da Tabela 5.4 do livro (Ausente, Baixa, Moderada, Forte), mas podem ser quantos você quiser, do mais
+leve para o mais grave. Na seção 5 da configuração, mude juntos:
+
+- `NIVEIS`: os nomes;
+- `LIM_SOLO`, `LIM_INDESEJAVEIS` e `LIM_SOMA`: um limite a menos que o número de níveis, em ordem crescente;
+- `CORES_NIVEL`: uma cor por nível.
+
+Exemplo com 3 níveis (Baixa e Moderada juntas):
+
+```python
+NIVEIS = ["Ausente", "Moderada", "Forte"]
+LIM_SOLO = (10, 30)
+LIM_INDESEJAVEIS = (10, 30)
+LIM_SOMA = (20, 60)
+CORES_NIVEL = ["#1a8a50", "#f39b2c", "#8f1212"]
+```
+
+A célula "Conferir" avisa se faltar ou sobrar algum valor. Depois rode a partir de `rodar(de="degradacao")`: a
+classificação da cobertura não depende dos níveis e não precisa ser refeita. As frases de interpretação dos relatórios
+foram escritas para os resultados atuais; releia-as se os níveis mudarem.
+
 ## Etapas
 
 | Etapa | O que faz |

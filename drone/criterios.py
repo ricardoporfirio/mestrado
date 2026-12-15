@@ -5,11 +5,12 @@ import config as C
 
 
 def nivel_por_limites(v, lim, ultimo_inclusivo=False):
-    """0 Ausente, 1 Baixa, 2 Moderada, 3 Forte; −1 sem dado. Limite superior pertence à classe de baixo,
-    salvo o último da soma (≥ 60 é Forte, como no livro)."""
+    """Índice do nível em NIVEIS (0 = o mais leve); −1 sem dado. Aceita qualquer número de limites (um a menos que
+    o de níveis). O limite pertence ao nível de baixo, salvo o último da soma (≥ 60 é Forte, como no livro)."""
     v = np.asarray(v, float)
-    a, b, c = lim
-    n = np.where(v <= a, 0, np.where(v <= b, 1, np.where(v < c if ultimo_inclusivo else v <= c, 2, 3)))
+    lim = list(lim)
+    with np.errstate(invalid="ignore"):
+        n = sum((v > l).astype(int) for l in lim[:-1]) + ((v >= lim[-1]) if ultimo_inclusivo else (v > lim[-1])).astype(int)
     return np.where(np.isfinite(v), n, -1).astype("int8")
 
 

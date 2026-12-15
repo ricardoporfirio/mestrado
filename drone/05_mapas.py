@@ -22,8 +22,10 @@ import config as C
 
 TXT, SUAVE = "#1f2d27", "#4a5852"
 plt.rcParams.update({"font.family": "DejaVu Sans", "text.color": TXT, "axes.labelcolor": TXT, "axes.titleweight": "bold"})
-NIV = dict(zip(range(1, 7), [*C.NIVEIS, "Duvidosa (vegetação > 1 m)", "Sem avaliação"]))
-CN = {**{i + 1: c for i, c in enumerate(C.CORES_NIVEL)}, 5: C.COR_DUVIDOSA, 6: "#9aa0a0"}
+NIV = dict(zip(range(1, C.COD_SEM_AVALIACAO + 1), [*C.NIVEIS, "Duvidosa (vegetação > 1 m)", "Sem avaliação"]))
+CN = {**{i + 1: c for i, c in enumerate(C.CORES_NIVEL)}, C.COD_DUVIDOSA: C.COR_DUVIDOSA, C.COD_SEM_AVALIACAO: "#9aa0a0"}
+LEGENDA = range(1, C.COD_DUVIDOSA + 1)                 # níveis + duvidosa
+COLUNAS_CEL = [f"cel_{C.chave(n)}_pct" for n in [*C.NIVEIS, "Duvidosa"]]
 br = lambda v, c=1: f"{v:,.{c}f}".replace(",", "X").replace(".", ",").replace("X", ".")
 
 
@@ -95,9 +97,10 @@ def comparacao(r):
     fig.text(.045, 1 - fy(.74), f"Voo de {d}  ·  {br(r['area_mapeada_ha'], 2)} ha mapeados  ·  solo descoberto {br(r['solo_pct'], 0)}%  ·  plantas indesejáveis "
                          f"{br(r['indesejaveis_pct'], 0)}%  ·  plantas desejáveis {br(r['desejaveis_pct'], 0)}%", fontsize=11, color="#444", va="center")
     fig.text(.97, 1 - fy(.36), f"Voo inteiro: {r['nivel'].upper()}", fontsize=14, weight="bold", ha="right", va="center")
-    v = z[(z > 0) & (z < 6)]
-    for i in range(1, 6):
-        x = .045 + (i - 1) * .165
+    v = z[(z > 0) & (z < C.COD_SEM_AVALIACAO)]
+    passo = min(.165, .9 / len(LEGENDA))
+    for i in LEGENDA:
+        x = .045 + (i - 1) * passo
         fig.patches.append(plt.Rectangle((x, fy(.5)), .014, fy(.2), color=CN[i], transform=fig.transFigure, figure=fig))
         fig.text(x + .018, fy(.6), f"{NIV[i]}: {br(100 * (v == i).mean(), 0)}%", fontsize=10, va="center")
     fig.text(.045, fy(.22), "Células de 2,5 m; % de células. Percentuais de cobertura sobre a área avaliada, sem a vegetação duvidosa. Cobertura classificada por imagem e "
@@ -131,7 +134,7 @@ def detalhe(r):
     for ax, k, cm, t, lim in ((axs[0, 2], 0, cs, "Solo descoberto (%)", C.LIM_SOLO), (axs[1, 0], 1, ci, "Plantas indesejáveis (%)", C.LIM_INDESEJAVEIS)):
         im = ax.imshow(fa[k], extent=e(b), cmap=cm, vmin=0, vmax=60, interpolation="nearest"); ax.set_title(t, fontsize=11.5, loc="left"); barra(fig, ax, im, ["0", "10", "20", "30", "60 ou mais"], [0, 10, 20, 30, 60])
     cat(axs[1, 1], z, CN, e(b)); axs[1, 1].set_title("Nível de degradação (Tabela 5.4)", fontsize=11.5, loc="left")
-    axs[1, 1].legend(handles=[Patch(color=CN[i], label=NIV[i]) for i in range(1, 6)], loc="upper center", bbox_to_anchor=(.5, -.01), ncol=3, fontsize=8, frameon=False, handlelength=1.1)
+    axs[1, 1].legend(handles=[Patch(color=CN[i], label=NIV[i]) for i in LEGENDA], loc="upper center", bbox_to_anchor=(.5, -.01), ncol=3, fontsize=8, frameon=False, handlelength=1.1)
     cat(axs[1, 2], rk, {**C.CORES_RISCO, 4: C.COR_DUVIDOSA}, e(b)); axs[1, 2].set_title("Risco (condição 75% + meio físico 25%)", fontsize=11.5, loc="left")
     axs[1, 2].legend(handles=[Patch(color=C.CORES_RISCO[i], label=l) for i, l in ((1, "Baixo"), (2, "Intermediário"), (3, "Alto"))] + [Patch(color=C.COR_DUVIDOSA, label="Duvidosa")],
                      loc="upper center", bbox_to_anchor=(.5, -.01), ncol=4, fontsize=8, frameon=False, handlelength=1.1)
@@ -164,10 +167,10 @@ def graficos(R):
     ax.set_xlabel("% da área avaliada (sem a vegetação duvidosa, > 1 m)", fontsize=9.5)
     acabar(fig, ax, "Cobertura do solo por voo, do mais para o menos degradado", 4); fig.savefig(C.RES / "graficos" / "cobertura_por_voo.png", dpi=150, facecolor="white"); plt.close(fig)
     fig, ax = plt.subplots(figsize=(11, .33 * len(r) + 2.1)); esq = np.zeros(len(r))
-    for i, k in enumerate(("ausente", "baixa", "moderada", "forte", "duvidosa"), 1):
-        ax.barh(y, r[f"cel_{k}_pct"], left=esq, height=.66, color=CN[i], edgecolor="white", linewidth=1.5, label=NIV[i]); esq += r[f"cel_{k}_pct"]
+    for i, k in zip(LEGENDA, COLUNAS_CEL):
+        ax.barh(y, r[k], left=esq, height=.66, color=CN[i], edgecolor="white", linewidth=1.5, label=NIV[i]); esq += r[k]
     ax.set_yticks(y, r.ponto, fontsize=9); ax.set_xlim(0, 100); ax.set_ylim(-.6, len(r) - .4); ax.set_xlabel("% das células de 2,5 m", fontsize=9.5)
-    acabar(fig, ax, "Nível de degradação das células por voo", 5); fig.savefig(C.RES / "graficos" / "niveis_por_voo.png", dpi=150, facecolor="white"); plt.close(fig)
+    acabar(fig, ax, "Nível de degradação das células por voo", len(LEGENDA)); fig.savefig(C.RES / "graficos" / "niveis_por_voo.png", dpi=150, facecolor="white"); plt.close(fig)
 
 
 def acabar(fig, ax, t, ncol):

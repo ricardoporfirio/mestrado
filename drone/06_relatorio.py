@@ -22,7 +22,7 @@ def sensibilidade(R, cel):
     base = cel.nivel.to_numpy()
     def lin(nome, niv, voo):
         ok = niv >= 0
-        return [nome, br(100 * (niv[ok] == base[ok]).mean(), 1), *(br(100 * (niv[ok] == i).mean(), 1) for i in range(4)), voo]
+        return [nome, br(100 * (niv[ok] == base[ok]).mean(), 1), *(br(100 * (niv[ok] == i).mean(), 1) for i in range(C.N_NIVEIS)), voo]
     S, I = cel.solo.to_numpy(), cel.ind.to_numpy()
     def voos(f):
         n = [C.NIVEIS[int(f(s, i))] for s, i in zip(R.solo_pct, R.indesejaveis_pct)]
@@ -61,18 +61,25 @@ def main():
     tr_ok = R[R.transecto_nivel.notna() & (R.transecto_nivel != "")]
     mesma = int((tr_ok.nivel == tr_ok.transecto_nivel).sum()); viz = int((abs(tr_ok.nivel.map(ORD) - tr_ok.transecto_nivel.map(ORD)) <= 1).sum())
     X = cel[(cel.n_declividade > 0)].copy(); X["fx"] = pd.cut(X.pct, [0, 20, 45, 1000], labels=["até 20%", "20–45%", "acima de 45%"])
-    ds = X.groupby("fx", observed=True).agg(celulas=("solo", "size"), solo=("solo", "mean"), forte=("nivel", lambda n: 100 * (n == 3).mean()))
+    ds = X.groupby("fx", observed=True).agg(celulas=("solo", "size"), solo=("solo", "mean"), forte=("nivel", lambda n: 100 * (n == C.N_NIVEIS - 1).mean()))
     lum = [voo[v]["iluminacao"] for v in R.voo if "iluminacao" in voo[v]]
     la, ld = np.median([np.mean(x["diferenca_antes_pct"][3:]) for x in lum]), np.median([np.mean(x["diferenca_depois_pct"][3:]) for x in lum])
     nomes = lambda d: ", ".join(d.sort_values("desejaveis_pct").ponto) or "nenhum"
     m = A["matriz_linhas_referencia"]; cl = A["classes"]
+    TOP, tl, ct = C.TOPO, C.TOPO.lower(), f"cel_{C.chave(C.TOPO)}_pct"; at = ar[TOP]
+    foco = R[R.ponto == C.EXEMPLO_FOCO].iloc[0] if (R.ponto == C.EXEMPLO_FOCO).any() else None
+    por_nivel = ", ".join([f"{len(at)} com degradação **{tl}** ({nomes(at)})", *(f"{len(ar[n])} **{n.lower()}** ({nomes(ar[n])})" for n in reversed(C.MEIO))]) \
+        + f" e {len(ar[C.NIVEIS[0]])} **{C.NIVEIS[0].lower()}**"
+    leitura = ("*Leitura.* " + (f"Nos {len(at)} voos com nível {tl}, quem define o resultado é o solo descoberto ({br(at.solo_pct.min(), 0)} a {br(at.solo_pct.max(), 0)}% da área), não a planta indesejável. " if len(at) else "")
+               + (f"A média do voo também esconde focos: no {foco.ponto} o nível é \"{foco.nivel.lower()}\", mas {br(foco[ct], 0)}% das células são \"{tl}\" e desenham as valas de erosão. " if foco is not None else "")
+               + "Para decidir onde intervir, use o mapa, não só o nível do voo.")
 
     t = f"""# Fase 2 — {C.NOME_AREA}: nível de degradação das pastagens pelo protocolo da Embrapa (2026)
 
 ## Resumo
 
 - **Área:** {len(R)} voos ({C.NOME_AREA}, {periodo}), {br(tot.area_mapeada_ha, 1)} ha mapeados.{f" A base tem {len(inv)} voos; {len(falta)} não têm fotos no disco e ficaram de fora." if len(falta) else ""}
-- **Nível por voo (Tabela 5.4 do livro):** {len(ar['Forte'])} com degradação **forte** ({nomes(ar['Forte'])}), {len(ar['Moderada'])} **moderada** ({nomes(ar['Moderada'])}), {len(ar['Baixa'])} **baixa** ({nomes(ar['Baixa'])}) e {len(ar['Ausente'])} **ausente**.
+- **Nível por voo (Tabela 5.4 do livro):** {por_nivel}.
 - **Cobertura média da área avaliada:** {br(solo_t, 0)}% de solo descoberto, {br(ind_t, 0)}% de plantas indesejáveis e {br(100 - solo_t - ind_t, 0)}% de plantas desejáveis.
 - **Vegetação acima de 1 m (duvidosa):** {br(tot.duvidosa_ha, 1)} ha ({br(100 * tot.duvidosa_ha / tot.area_mapeada_ha, 0)}%), mapeada à parte e fora dos percentuais.
 - **Acerto da classificação:** {br(100 * A['acerto'], 0)}% em {A['n']} pontos que não entraram no treino (IC 95%: {br(100 * A['ic95'][0], 0)}–{br(100 * A['ic95'][1], 0)}%). O solo descoberto é confiável; **a planta indesejável não é** (o mapa achou {m[2][2]} de {sum(m[2])}) e precisa de conferência em campo.
@@ -97,17 +104,17 @@ def main():
 
 ## Resultado por voo
 
-{tabela(['Ponto', 'ha', 'Solo %', 'Indesej. %', 'Desej. %', 'Nível', 'Duvidosa %', 'Células "forte" %', 'Risco alto %', 'Decliv. %'], [[r.ponto, br(r.area_mapeada_ha, 2), br(r.solo_pct), br(r.indesejaveis_pct), br(r.desejaveis_pct), f'**{r.nivel}**', br(r.duvidosa_pct), br(r.cel_forte_pct, 0), br(r.risco_alto_pct, 0), br(r.declividade_pct, 0)] for r in R.sort_values('desejaveis_pct').itertuples()], ['---', '---:', '---:', '---:', '---:', '---', '---:', '---:', '---:', '---:'])}
+{tabela(['Ponto', 'ha', 'Solo %', 'Indesej. %', 'Desej. %', 'Nível', 'Duvidosa %', f'Células "{tl}" %', 'Risco alto %', 'Decliv. %'], [[r.ponto, br(r.area_mapeada_ha, 2), br(r.solo_pct), br(r.indesejaveis_pct), br(r.desejaveis_pct), f'**{r.nivel}**', br(r.duvidosa_pct), br(getattr(r, ct), 0), br(r.risco_alto_pct, 0), br(r.declividade_pct, 0)] for r in R.sort_values('desejaveis_pct').itertuples()], ['---', '---:', '---:', '---:', '---:', '---', '---:', '---:', '---:', '---:'])}
 
-Solo, indesejáveis e desejáveis somam 100% da área avaliada, sem a vegetação duvidosa. "Nível" usa a média do voo, como no livro. "Células forte" é a parte do voo em nível forte no mapa de 2,5 m.
+Solo, indesejáveis e desejáveis somam 100% da área avaliada, sem a vegetação duvidosa. "Nível" usa a média do voo, como no livro. "Células {tl}" é a parte do voo em nível {tl} no mapa de 2,5 m.
 
 ![Níveis por voo](resultados/graficos/niveis_por_voo.png)
 
-*Leitura.* Nos {len(ar['Forte'])} voos com nível forte, quem define o resultado é o solo descoberto ({br(ar['Forte'].solo_pct.min(), 0)} a {br(ar['Forte'].solo_pct.max(), 0)}% da área), não a planta indesejável. A média do voo também esconde focos: no P103 o nível é "{R[R.ponto == 'P103'].nivel.iloc[0].lower()}", mas {br(R[R.ponto == 'P103'].cel_forte_pct.iloc[0], 0)}% das células são "forte" e desenham as valas de erosão. Para decidir onde intervir, use o mapa, não só o nível do voo.
+{leitura}
 
 **Relevo.** A declividade, agora medida pelo próprio drone, acompanha o solo exposto:
 
-{tabela(['Declividade da célula', 'Células', 'Solo médio %', 'Células "forte" %'], [[i, br(r.celulas, 0), br(r.solo), br(r.forte)] for i, r in ds.iterrows()])}
+{tabela(['Declividade da célula', 'Células', 'Solo médio %', f'Células "{tl}" %'], [[i, br(r.celulas, 0), br(r.solo), br(r.forte)] for i, r in ds.iterrows()])}
 
 É uma associação entre células de poucos voos, não prova de causa.
 
@@ -117,7 +124,7 @@ SANTOS, P. M. et al. (ed.). *Diagnóstico e monitoramento de pastagens nos bioma
 
 **Tabela 5.4 (p. 75):**
 
-{tabela(['Indicador', *C.NIVEIS], C.tabela_livro('md'), ['---'] * 5)}
+{tabela(['Indicador', *C.NIVEIS], C.tabela_livro('md'), ['---'] * (C.N_NIVEIS + 1))}
 
 **Decisões de aplicação, a confirmar com o orientador:**
 
@@ -152,7 +159,7 @@ SANTOS, P. M. et al. (ed.). *Diagnóstico e monitoramento de pastagens nos bioma
 
 **Sensibilidade às escolhas** (% das células e voos que mudam de nível):
 
-{tabela(['Cenário', 'Mesma classe %', 'Ausente %', 'Baixa %', 'Moderada %', 'Forte %', 'Voos que mudam'], sens, ['---', '---:', '---:', '---:', '---:', '---:', '---'])}
+{tabela(['Cenário', 'Mesma classe %', *(f'{n} %' for n in C.NIVEIS), 'Voos que mudam'], sens, ['---', '---:', *(['---:'] * C.N_NIVEIS), '---'])}
 
 Se toda a vegetação acima de 1 m fosse planta indesejável, mudariam de nível {len(dmod['indesejavel'])} voos{' (' + ', '.join(dmod['indesejavel']) + ')' if dmod['indesejavel'] else ''}. Se fosse toda desejável, mudariam {len(dmod['desejavel'])}{' (' + ', '.join(dmod['desejavel']) + ')' if dmod['desejavel'] else ''}.
 
