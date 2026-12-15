@@ -4,8 +4,9 @@ Código da fase 2: mapeia a degradação das pastagens com imagens de drone (DJI
 os critérios do capítulo de Mata Atlântica de *Diagnóstico e monitoramento de pastagens nos biomas brasileiros*
 (Embrapa, 2026), e usa esse mapa para classificar imagens do Sentinel-2 da mesma região.
 
-**Tudo é configurado e executado pelo [`executar.py`](executar.py).** As pastas de imagens e de saída, os
-parâmetros, as classes e os critérios ficam na parte de cima dele.
+**Tudo é configurado e executado pelo notebook [`executar.ipynb`](executar.ipynb).** As pastas de imagens e de
+saída, os parâmetros, as classes, os critérios do livro e os limiares de NDVI ficam nas células de configuração;
+cada etapa roda numa célula e mostra os resultados (tabelas, acerto, mapas) logo abaixo.
 
 ## Instalação
 
@@ -14,20 +15,26 @@ python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 ```
 
-Depois indique esse Python em `PYTHON`, na seção 1 do `executar.py`. O `requirements-gpu.txt` é opcional: um
-segundo ambiente com o pycolmap para placa NVIDIA (`PYTHON_GPU`), que só acelera o pareamento das fotos.
+No VS Code (ou Jupyter), abra o `executar.ipynb`, escolha esse Python como kernel e indique-o em `PYTHON`, na seção 1.
+O `requirements-gpu.txt` é opcional: um segundo ambiente com o pycolmap para placa NVIDIA (`PYTHON_GPU`), que só
+acelera o pareamento das fotos.
 
 ## Uso
 
+Rode as células de cima para baixo. Para mudar algo, altere o valor na célula de configuração, rode-a de novo e
+rode as etapas a partir da que o parâmetro afeta. O que já está pronto é pulado. O notebook para sozinho quando é
+preciso interpretar imagens: ele sorteia os pontos, gera as pranchas e explica como preencher o `rotulos.csv`.
+
+Etapas longas (a fotogrametria leva algumas horas na primeira vez) também rodam no terminal, com a configuração
+que o notebook gravou em `configuracao.py`:
+
 ```sh
-python3 executar.py --listar               # etapas
-python3 executar.py                        # tudo, na ordem; o que já está pronto é pulado
-python3 executar.py --de cobertura         # a partir de uma etapa (ex.: depois de rever rótulos ou critérios)
-python3 executar.py --etapas mapas,pdf     # só algumas etapas
+python3 pipeline.py --listar
+python3 pipeline.py --etapas fotogrametria,iluminacao
+python3 pipeline.py --de cobertura
 ```
 
-O script para sozinho nos pontos em que é preciso interpretar imagens: ele sorteia os pontos, gera as pranchas
-e explica como preencher o `rotulos.csv`. Na primeira rodada completa, a fotogrametria leva algumas horas.
+Antes de fazer commit do notebook, limpe as saídas (*Clear All Outputs*), para não enviar imagens ao repositório.
 
 ## Etapas
 
@@ -43,4 +50,5 @@ e explica como preencher o `rotulos.csv`. Na primeira rodada completa, a fotogra
 | sat_imagens … sat_relatorio | Sentinel-2: máscara de nuvem, referência do drone em 10 × 10 m, modelo, validação e mapa da região |
 | pdf | resumo de metodologia e resultados |
 
-Código: `drone/` e `satelite/`. Os arquivos `config.py` e `cfg.py` só leem o `executar.py` e não precisam ser editados.
+Código: `pipeline.py` (execução e exibição dos resultados), `drone/` e `satelite/`. Os arquivos `config.py` e
+`cfg.py` só leem a configuração gravada pelo notebook e não precisam ser editados.

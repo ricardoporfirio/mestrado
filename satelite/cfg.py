@@ -1,4 +1,4 @@
-"""Parâmetros da etapa do satélite, lidos do script principal (executar.py). Não edite aqui: edite o executar.py."""
+"""Parâmetros da etapa do satélite, lidos de configuracao.py (gravado pelo notebook executar.ipynb). Não edite aqui."""
 import sys
 from pathlib import Path
 

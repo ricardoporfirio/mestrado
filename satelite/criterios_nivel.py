@@ -1,4 +1,4 @@
-"""Nível de degradação pela % de solo descoberto (linha "solo descoberto" da Tabela 5.4), com os limites do executar.py."""
+"""Nível de degradação pela % de solo descoberto (linha "solo descoberto" da Tabela 5.4), com os limites da configuração."""
 import numpy as np
 
 import cfg as S

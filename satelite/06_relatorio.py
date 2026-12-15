@@ -92,7 +92,7 @@ Cada estimativa do satélite foi feita por um modelo que não usou aquele voo.
 - `resultados/geotiff/nivel_solo_descoberto_10m.tif`, `solo_descoberto_pct_10m.tif` e `fora_do_dominio_10m.tif`: para abrir no QGIS.
 - `resultados/mapas/` e `resultados/mapas.zip`: mapa da região e um mapa por voo.
 - `resultados/tabelas/`: validação, solo por voo e os pixels usados no teste.
-- Para refazer: `python3 executar.py --de sat_imagens` (configuração no início do executar.py).
+- Para refazer: rode as células do satélite no notebook `executar.ipynb` (a configuração fica nele).
 """
     (S.RAIZ / "RELATORIO.md").write_text(t, encoding="utf-8"); print(len(t))
 

@@ -2,7 +2,7 @@
 
 Alvo: % de solo descoberto no pixel de 10 m, medida pelo drone. O nível sai da linha "solo descoberto" da Tabela 5.4.
 Validação: deixa um grupo de voos de fora por vez (voos a menos de 100 m ficam no mesmo grupo).
-Comparações: regra antiga da fase 2 (NDVI_SOLO e NDVI_BOM do executar.py) e NDVI sozinho calibrado com o drone.
+Comparações: regra antiga da fase 2 (NDVI_SOLO e NDVI_BOM da configuração) e NDVI sozinho calibrado com o drone.
 """
 import json
 import warnings

@@ -1,6 +1,6 @@
 """Pontos homólogos entre as fotos do voo (extração SIFT e pareamento), na GPU quando houver.
 
-A versão CUDA da biblioteca fica num ambiente separado (PYTHON_GPU no executar.py) e roda como subprocesso; se não existir
+A versão CUDA da biblioteca fica num ambiente separado (PYTHON_GPU no notebook) e roda como subprocesso; se não existir
 ou falhar, tudo é refeito na CPU, com os mesmos parâmetros.
 """
 import pickle

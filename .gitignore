@@ -18,3 +18,7 @@ __pycache__/
 dados/
 resultados/
 logs/
+
+# Gerado pelo notebook a cada execução (a configuração fica no executar.ipynb)
+configuracao.py
+.ipynb_checkpoints/

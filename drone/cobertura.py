@@ -17,7 +17,7 @@ CLASSES = {
     6: ("O", "Fração Outros", "Outros (sombra densa, rocha, construção)"),
 }
 TODOS = ["ndvi", "ndre", "gndvi", "p_g", "p_r", "p_re", "ngrdi", "rb", "gb", "lum", "tex_02", "tex_05", "tex_15", "ndvi_05", "ndvi_15", "ndre_05", "ngrdi_05", "lum_05", "chm", "chm_topo", "chm_max", "chm_medio", "chm_dp", "cume", "cume_1"]      # todos os que são calculados
-ATRIBUTOS = list(C.ATRIBUTOS_COBERTURA)                # os que o classificador usa (executar.py)
+ATRIBUTOS = list(C.ATRIBUTOS_COBERTURA)                # os que o classificador usa (notebook)
 _fora = [a for a in ATRIBUTOS if a not in TODOS]
 if _fora:
     raise ValueError(f"ATRIBUTOS_COBERTURA tem nomes desconhecidos: {_fora}. Disponíveis: {TODOS}")

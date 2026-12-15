@@ -1,4 +1,4 @@
-"""Parâmetros das etapas, lidos do script principal (executar.py). Não edite aqui: edite o executar.py.
+"""Parâmetros das etapas, lidos de configuracao.py (gravado pelo notebook executar.ipynb). Não edite aqui: edite no notebook.
 
 Critérios: SANTOS, P. M. et al. (ed.). Diagnóstico e monitoramento de pastagens nos biomas brasileiros. Brasília, DF:
 Embrapa, 2026. Cap. 5, Mata Atlântica (MARTINS, C. E. et al.), p. 61–79.
@@ -9,7 +9,9 @@ from pathlib import Path
 
 
 def _carregar():
-    arq = Path(os.environ.get("FASE2_CONFIG") or Path(__file__).resolve().parents[1] / "executar.py")
+    arq = Path(os.environ.get("FASE2_CONFIG") or Path(__file__).resolve().parents[1] / "configuracao.py")
+    if not arq.exists():
+        raise FileNotFoundError(f"{arq} não existe: rode as células de configuração do notebook executar.ipynb")
     spec = importlib.util.spec_from_file_location("_configuracao_fase2", arq)
     m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
     return m

@@ -6,7 +6,7 @@ Saída em dados/processados/<voo>/:
   ms.tif        0,10 m: sinal relativo G, R, RE, NIR ortorretificado
   voo.json      estatísticas de qualidade; modelo/ guarda câmeras e poses
 
-Chamada pelo executar.py, um processo por voo:  01_fotogrametria.py --voo PASTA --processos 4 [--refazer]
+Chamada pelo pipeline.py (notebook), um processo por voo:  01_fotogrametria.py --voo PASTA --processos 4 [--refazer]
 """
 import argparse
 import json
